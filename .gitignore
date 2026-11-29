@@ -1,0 +1,29 @@
+# Local security assessment output (not a substitute for access controls)
+/reports/
+/audit-output/
+/evidence/
+*.evtx
+*.pcap
+*.pcapng
+linux_security_audit*.txt
+windows_security_audit*.txt
+
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+
+# Python local artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Already tracked files are not protected by these rules.
+# Review staged changes before committing any assessment data.
