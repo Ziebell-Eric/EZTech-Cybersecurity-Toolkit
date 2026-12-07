@@ -1,14 +1,41 @@
 param(
+    [ValidateRange(1, 8760)]
     [int]$Hours = 24,
+    [ValidateNotNullOrEmpty()]
     [string]$Output = "security-events.csv"
 )
 
-# Read-only collection of high-value Windows Security event IDs.
+# Collect only from systems you are authorized to inspect.
+# Event messages may contain sensitive account and process information.
 $start = (Get-Date).AddHours(-$Hours)
 $ids = 4624,4625,4634,4648,4672,4688,4720,4722,4723,4724,4725,4726,4732,4733,4740,4768,4769,4771,4776
 
-$events = Get-WinEvent -FilterHashtable @{LogName='Security'; StartTime=$start; Id=$ids} -ErrorAction SilentlyContinue
-$events | Select-Object TimeCreated, Id, LevelDisplayName, MachineName, Message |
-    Export-Csv -NoTypeInformation -Encoding UTF8 $Output
+try {
+    $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; StartTime=$start; Id=$ids} -ErrorAction Stop)
+}
+catch {
+    if ($_.FullyQualifiedErrorId -eq 'NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand') {
+        $events = @()
+    }
+    else {
+        Write-Error "Security event query failed: $($_.Exception.Message)" -ErrorAction Continue
+        exit 2
+    }
+}
+
+if ($events.Count -eq 0) {
+    Write-Host "No matching security events found. No export written."
+    exit 0
+}
+
+try {
+    $events | Select-Object TimeCreated, Id, LevelDisplayName, MachineName, Message |
+        Export-Csv -LiteralPath $Output -NoTypeInformation -Encoding UTF8 -NoClobber -ErrorAction Stop
+}
+catch {
+    Write-Error "Security event export failed: $($_.Exception.Message)" -ErrorAction Continue
+    exit 2
+}
 
 Write-Host "Exported $($events.Count) security events to $Output"
+exit 0
