@@ -2,11 +2,13 @@ param(
     [ValidateRange(1, 8760)]
     [int]$Hours = 24,
     [ValidateNotNullOrEmpty()]
-    [string]$Output = "security-events.csv"
+    [string]$Output = "security-events.csv",
+    [switch]$IncludeMessage
 )
 
 # Collect only from systems you are authorized to inspect.
 # Event messages may contain sensitive account and process information.
+# Export metadata by default; opt in to message content only when necessary.
 $start = (Get-Date).AddHours(-$Hours)
 $ids = 4624,4625,4634,4648,4672,4688,4720,4722,4723,4724,4725,4726,4732,4733,4740,4768,4769,4771,4776
 
@@ -29,7 +31,11 @@ if ($events.Count -eq 0) {
 }
 
 try {
-    $events | Select-Object TimeCreated, Id, LevelDisplayName, MachineName, Message |
+    $columns = @('TimeCreated', 'Id', 'LevelDisplayName', 'MachineName', 'RecordId', 'ProviderName')
+    if ($IncludeMessage) {
+        $columns += 'Message'
+    }
+    $events | Select-Object -Property $columns |
         Export-Csv -LiteralPath $Output -NoTypeInformation -Encoding UTF8 -NoClobber -ErrorAction Stop
 }
 catch {
