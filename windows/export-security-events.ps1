@@ -35,7 +35,17 @@ try {
     if ($IncludeMessage) {
         $columns += 'Message'
     }
-    $events | Select-Object -Property $columns |
+    # CSV fields may contain attacker-controlled text. Neutralize spreadsheet formulas.
+    # This changes the exported representation, not the original event log.
+    $events | Select-Object -Property $columns | ForEach-Object {
+        foreach ($column in $columns) {
+            $value = $_.$column
+            if ($value -is [string] -and $value -match '^(?:[\s\p{Cc}\p{Cf}]*[=+@-]|[\t\r\n])') {
+                $_.$column = "'" + $value
+            }
+        }
+        $_
+    } |
         Export-Csv -LiteralPath $Output -NoTypeInformation -Encoding UTF8 -NoClobber -ErrorAction Stop
 }
 catch {
