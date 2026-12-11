@@ -29,3 +29,28 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONNOUSERSITE: "1"
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  powershell-regression:
+    name: PowerShell security event regression tests
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require PowerShell and Python
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-Command pwsh -ErrorAction Stop
+          python -c "import shutil; assert shutil.which('pwsh'), 'PowerShell missing'"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run synthetic security event tests
+        shell: pwsh
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONNOUSERSITE: "1"
+        run: python -m unittest discover -s tests -p 'test_security_event_export.py' -v
