@@ -26,23 +26,23 @@ def main():
                 expires = datetime.fromtimestamp(
                     ssl.cert_time_to_seconds(cert['notAfter']), timezone.utc)
                 remaining = expires - datetime.now(timezone.utc)
-                print(f'Host: {a.host!r}:{a.port}')
+                print(f'Host: {ascii(a.host)}:{a.port}')
                 print(f'TLS: {s.version()}')
                 print(f'Cipher: {s.cipher()[0]}')
                 print(f'Expires: {expires.isoformat()} ({remaining.days} days)')
-                print('Subject:', dict(x[0] for x in cert.get('subject', [])))
-                print('Issuer:', dict(x[0] for x in cert.get('issuer', [])))
+                print('Subject:', ascii(dict(pair for rdn in cert.get('subject', []) for pair in rdn)))
+                print('Issuer:', ascii(dict(pair for rdn in cert.get('issuer', []) for pair in rdn)))
                 sans = [v for k, v in cert.get('subjectAltName', []) if k == 'DNS']
-                print('DNS SANs:', repr(sans))
+                print('DNS SANs:', ascii(sans))
                 if remaining.total_seconds() <= a.warn_days * 86400:
                     print('FINDING: Certificate expires within warning threshold.')
                     return 1
                 return 0
     except ssl.SSLCertVerificationError as exc:
-        print(f'FINDING: Certificate verification failed: {str(exc)!r}', file=sys.stderr)
+        print(f'FINDING: Certificate verification failed: {ascii(str(exc))}', file=sys.stderr)
         return 1
     except (OSError, ValueError, KeyError, OverflowError) as exc:
-        print(f'ERROR: TLS inspection incomplete: {str(exc)!r}', file=sys.stderr)
+        print(f'ERROR: TLS inspection incomplete: {ascii(str(exc))}', file=sys.stderr)
         return 2
 
 
