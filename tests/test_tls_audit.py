@@ -63,6 +63,44 @@ class TLSAuditTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("inspection incomplete", output)
 
+    def test_untrusted_certificate_display_is_escaped(self):
+        hostile = "name\x1b[2J\nFORGED\u202e"
+        with patch.object(audit.socket, "create_connection"), \
+             patch.object(ssl.SSLContext, "wrap_socket") as wrap:
+            peer = wrap.return_value.__enter__.return_value
+            peer.getpeercert.return_value = {
+                "notAfter": "Jan  1 00:00:00 2099 GMT",
+                "subject": ((("commonName", hostile),),),
+                "issuer": ((("commonName", hostile),),),
+                "subjectAltName": (("DNS", hostile),),
+            }
+            peer.version.return_value = "TLSv1.3"
+            peer.cipher.return_value = ("TLS_AES_256_GCM_SHA384",)
+            code, output = self.run_audit()
+        self.assertEqual(code, 0)
+        for prefix in ("Subject:", "Issuer:", "DNS SANs:"):
+            line = next(line for line in output.splitlines() if line.startswith(prefix))
+            self.assertIn(r"\x1b", line)
+            self.assertIn(r"\nFORGED", line)
+            self.assertIn(r"\u202e", line)
+        self.assertNotIn("\x1b", output)
+        self.assertNotIn("\u202e", output)
+        self.assertNotIn("\nFORGED", output)
+
+    def test_untrusted_error_display_is_escaped(self):
+        for error, expected in [
+            (socket.timeout("timeout\x1b[2J\nFORGED\u202e"), 2),
+            (ssl.SSLCertVerificationError("untrusted\x1b[2J\nFORGED\u202e"), 1),
+        ]:
+            with self.subTest(expected=expected):
+                with patch.object(audit.socket, "create_connection", side_effect=error):
+                    code, output = self.run_audit()
+                self.assertEqual(code, expected)
+                self.assertNotIn("\x1b", output)
+                self.assertNotIn("\u202e", output)
+                self.assertNotIn("\nFORGED", output)
+                self.assertIn("FORGED", output)
+
     def test_invalid_arguments_do_not_connect(self):
         for args in [("--port", "0"), ("--port", "65536"), ("--warn-days", "-1")]:
             with self.subTest(args=args):
