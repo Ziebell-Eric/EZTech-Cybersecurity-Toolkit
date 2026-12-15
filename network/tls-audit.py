@@ -18,8 +18,10 @@ def main():
         p.error('port must be between 1 and 65535')
     if a.warn_days < 0:
         p.error('warn-days must be nonnegative')
-    ctx = ssl.create_default_context()
     try:
+        ctx = ssl.create_default_context()
+        # Reject obsolete TLS versions even if platform defaults are weaker.
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         with socket.create_connection((a.host, a.port), timeout=8) as raw:
             with ctx.wrap_socket(raw, server_hostname=a.host) as s:
                 cert = s.getpeercert()
