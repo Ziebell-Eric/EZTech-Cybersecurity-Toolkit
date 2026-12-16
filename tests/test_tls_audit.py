@@ -48,6 +48,22 @@ class TLSAuditTests(unittest.TestCase):
                         server_hostname="example.invalid",
                     )
 
+    def test_minimum_tls_version_overrides_weaker_context(self):
+        context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.MINIMUM_SUPPORTED
+        with patch.object(audit.ssl, "create_default_context", return_value=context), \
+             patch.object(audit.socket, "create_connection") as connect:
+            def check_policy(*args, **kwargs):
+                self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+                self.assertTrue(context.check_hostname)
+                self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+                raise socket.timeout("offline test")
+            connect.side_effect = check_policy
+            code, output = self.run_audit()
+        self.assertEqual(code, 2)
+        self.assertIn("inspection incomplete", output)
+        connect.assert_called_once()
+
     def test_certificate_verification_failure(self):
         with patch.object(audit.socket, "create_connection"), \
              patch.object(ssl.SSLContext, "wrap_socket",
