@@ -21,7 +21,11 @@ def main():
     try:
         ctx = ssl.create_default_context()
         # Reject obsolete TLS versions even if platform defaults are weaker.
-        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        if ctx.minimum_version < ssl.TLSVersion.TLSv1_2:
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        # Preserve stronger platform policies and explicitly require peer identity.
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.check_hostname = True
         with socket.create_connection((a.host, a.port), timeout=8) as raw:
             with ctx.wrap_socket(raw, server_hostname=a.host) as s:
                 cert = s.getpeercert()
