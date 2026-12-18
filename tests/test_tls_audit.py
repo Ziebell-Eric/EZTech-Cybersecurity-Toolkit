@@ -64,6 +64,24 @@ class TLSAuditTests(unittest.TestCase):
         self.assertIn("inspection incomplete", output)
         connect.assert_called_once()
 
+    def test_stronger_tls_policy_and_peer_identity_are_preserved(self):
+        context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        with patch.object(audit.ssl, "create_default_context", return_value=context), \
+             patch.object(audit.socket, "create_connection") as connect:
+            def check_policy(*args, **kwargs):
+                self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_3)
+                self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+                self.assertTrue(context.check_hostname)
+                raise socket.timeout("offline test")
+            connect.side_effect = check_policy
+            code, output = self.run_audit()
+        self.assertEqual(code, 2)
+        self.assertIn("inspection incomplete", output)
+        connect.assert_called_once()
+
     def test_certificate_verification_failure(self):
         with patch.object(audit.socket, "create_connection"), \
              patch.object(ssl.SSLContext, "wrap_socket",
