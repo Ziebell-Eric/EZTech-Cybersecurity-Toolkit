@@ -40,6 +40,8 @@ def main():
                 print('Issuer:', ascii(dict(pair for rdn in cert.get('issuer', []) for pair in rdn)))
                 sans = [v for k, v in cert.get('subjectAltName', []) if k == 'DNS']
                 print('DNS SANs:', ascii(sans))
+                ip_sans = [v for k, v in cert.get('subjectAltName', []) if k == 'IP Address']
+                print('IP SANs:', ascii(ip_sans))
                 if remaining.total_seconds() <= a.warn_days * 86400:
                     print('FINDING: Certificate expires within warning threshold.')
                     return 1
