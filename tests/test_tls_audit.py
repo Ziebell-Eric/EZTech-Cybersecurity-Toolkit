@@ -121,6 +121,32 @@ class TLSAuditTests(unittest.TestCase):
         self.assertNotIn("\u202e", output)
         self.assertNotIn("\nFORGED", output)
 
+    def test_ip_sans_are_reported_separately_and_escaped(self):
+        hostile = "192.0.2.2\x1b[2J\nFORGED"
+        with patch.object(audit.socket, "create_connection"), \
+             patch.object(ssl.SSLContext, "wrap_socket") as wrap:
+            peer = wrap.return_value.__enter__.return_value
+            peer.getpeercert.return_value = {
+                "notAfter": "Jan  1 00:00:00 2099 GMT",
+                "subjectAltName": (
+                    ("DNS", "example.invalid"),
+                    ("IP Address", "192.0.2.1"),
+                    ("IP Address", "2001:db8::1"),
+                    ("IP Address", hostile),
+                    ("email", "ignored@example.invalid"),
+                ),
+            }
+            peer.version.return_value = "TLSv1.3"
+            peer.cipher.return_value = ("TLS_AES_256_GCM_SHA384",)
+            code, output = self.run_audit()
+        self.assertEqual(code, 0)
+        self.assertIn("DNS SANs: ['example.invalid']", output.splitlines())
+        self.assertIn("IP SANs: " + ascii(["192.0.2.1", "2001:db8::1", hostile]),
+                      output.splitlines())
+        self.assertNotIn("ignored@example.invalid", output)
+        self.assertNotIn("\x1b", output)
+        self.assertNotIn("\nFORGED", output)
+
     def test_untrusted_error_display_is_escaped(self):
         for error, expected in [
             (socket.timeout("timeout\x1b[2J\nFORGED\u202e"), 2),
