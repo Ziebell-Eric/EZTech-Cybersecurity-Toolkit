@@ -11,11 +11,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('host')
     p.add_argument('--port', type=int, default=443)
+    p.add_argument('--timeout', type=float, default=8.0,
+                   help='Connection and handshake timeout in seconds (default: 8)')
     p.add_argument('--warn-days', type=int, default=30,
                    help='Report certificates expiring within this many days (default: 30)')
     a = p.parse_args()
     if not 1 <= a.port <= 65535:
         p.error('port must be between 1 and 65535')
+    if not 0.1 <= a.timeout <= 60:
+        p.error('timeout must be between 0.1 and 60 seconds')
     if a.warn_days < 0:
         p.error('warn-days must be nonnegative')
     try:
@@ -26,7 +30,7 @@ def main():
         # Preserve stronger platform policies and explicitly require peer identity.
         ctx.verify_mode = ssl.CERT_REQUIRED
         ctx.check_hostname = True
-        with socket.create_connection((a.host, a.port), timeout=8) as raw:
+        with socket.create_connection((a.host, a.port), timeout=a.timeout) as raw:
             with ctx.wrap_socket(raw, server_hostname=a.host) as s:
                 cert = s.getpeercert()
                 expires = datetime.fromtimestamp(
