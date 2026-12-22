@@ -161,6 +161,26 @@ class TLSAuditTests(unittest.TestCase):
                 self.assertNotIn("\nFORGED", output)
                 self.assertIn("FORGED", output)
 
+    def test_valid_timeouts_reach_socket(self):
+        for value in ("0.1", "15", "60"):
+            with self.subTest(value=value):
+                with patch.object(audit.socket, "create_connection",
+                                  side_effect=socket.timeout("offline test")) as connect:
+                    code, output = self.run_audit("--timeout", value)
+                self.assertEqual(code, 2)
+                self.assertIn("inspection incomplete", output)
+                connect.assert_called_once_with(("example.invalid", 443),
+                                                timeout=float(value))
+
+    def test_invalid_timeouts_do_not_connect(self):
+        for value in ("0", "-1", "0.09", "60.01", "nan", "inf", "-inf", "invalid"):
+            with self.subTest(value=value):
+                with patch.object(audit.socket, "create_connection") as connect:
+                    with self.assertRaises(SystemExit) as raised:
+                        self.run_audit("--timeout=" + value)
+                    self.assertEqual(raised.exception.code, 2)
+                    connect.assert_not_called()
+
     def test_invalid_arguments_do_not_connect(self):
         for args in [("--port", "0"), ("--port", "65536"), ("--warn-days", "-1")]:
             with self.subTest(args=args):
