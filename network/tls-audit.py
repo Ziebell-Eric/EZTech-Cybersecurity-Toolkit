@@ -53,6 +53,15 @@ def main():
     except ssl.SSLCertVerificationError as exc:
         print(f'FINDING: Certificate verification failed: {ascii(str(exc))}', file=sys.stderr)
         return 1
+    except socket.gaierror as exc:
+        print(f'ERROR: DNS resolution failed: {ascii(str(exc))}', file=sys.stderr)
+        return 2
+    except TimeoutError as exc:
+        print(f'ERROR: TLS inspection timed out: {ascii(str(exc))}', file=sys.stderr)
+        return 2
+    except ssl.SSLError as exc:
+        print(f'ERROR: TLS handshake failed: {ascii(str(exc))}', file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, OverflowError) as exc:
         print(f'ERROR: TLS inspection incomplete: {ascii(str(exc))}', file=sys.stderr)
         return 2
