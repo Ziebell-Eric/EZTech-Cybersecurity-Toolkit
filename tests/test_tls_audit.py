@@ -61,7 +61,7 @@ class TLSAuditTests(unittest.TestCase):
             connect.side_effect = check_policy
             code, output = self.run_audit()
         self.assertEqual(code, 2)
-        self.assertIn("inspection incomplete", output)
+        self.assertIn("inspection timed out", output)
         connect.assert_called_once()
 
     def test_stronger_tls_policy_and_peer_identity_are_preserved(self):
@@ -79,7 +79,7 @@ class TLSAuditTests(unittest.TestCase):
             connect.side_effect = check_policy
             code, output = self.run_audit()
         self.assertEqual(code, 2)
-        self.assertIn("inspection incomplete", output)
+        self.assertIn("inspection timed out", output)
         connect.assert_called_once()
 
     def test_certificate_verification_failure(self):
@@ -95,7 +95,20 @@ class TLSAuditTests(unittest.TestCase):
                           side_effect=socket.timeout("timeout")):
             code, output = self.run_audit()
         self.assertEqual(code, 2)
-        self.assertIn("inspection incomplete", output)
+        self.assertIn("inspection timed out", output)
+
+    def test_error_classification(self):
+        for error, expected in [
+            (socket.gaierror("offline DNS failure"), "DNS resolution failed"),
+            (TimeoutError("offline timeout"), "TLS inspection timed out"),
+            (ssl.SSLError("offline handshake failure"), "TLS handshake failed"),
+            (ConnectionRefusedError("offline refusal"), "TLS inspection incomplete"),
+        ]:
+            with self.subTest(expected=expected):
+                with patch.object(audit.socket, "create_connection", side_effect=error):
+                    code, output = self.run_audit()
+                self.assertEqual(code, 2)
+                self.assertIn(expected, output)
 
     def test_untrusted_certificate_display_is_escaped(self):
         hostile = "name\x1b[2J\nFORGED\u202e"
@@ -168,7 +181,7 @@ class TLSAuditTests(unittest.TestCase):
                                   side_effect=socket.timeout("offline test")) as connect:
                     code, output = self.run_audit("--timeout", value)
                 self.assertEqual(code, 2)
-                self.assertIn("inspection incomplete", output)
+                self.assertIn("inspection timed out", output)
                 connect.assert_called_once_with(("example.invalid", 443),
                                                 timeout=float(value))
 
