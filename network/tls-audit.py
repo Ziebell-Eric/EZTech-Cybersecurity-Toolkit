@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inspect TLS on an explicitly authorized server; verify trust and hostname."""
 import argparse
+import hashlib
 import socket
 import ssl
 import sys
@@ -33,10 +34,12 @@ def main():
         with socket.create_connection((a.host, a.port), timeout=a.timeout) as raw:
             with ctx.wrap_socket(raw, server_hostname=a.host) as s:
                 cert = s.getpeercert()
+                fingerprint = hashlib.sha256(s.getpeercert(binary_form=True)).hexdigest()
                 expires = datetime.fromtimestamp(
                     ssl.cert_time_to_seconds(cert['notAfter']), timezone.utc)
                 remaining = expires - datetime.now(timezone.utc)
                 print(f'Host: {ascii(a.host)}:{a.port}')
+                print(f'Certificate SHA-256: {fingerprint}')
                 print(f'TLS: {s.version()}')
                 print(f'Cipher: {s.cipher()[0]}')
                 print(f'Expires: {expires.isoformat()} ({remaining.days} days)')
