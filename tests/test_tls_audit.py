@@ -34,11 +34,12 @@ class TLSAuditTests(unittest.TestCase):
                      patch.object(audit.socket, "create_connection") as connect, \
                      patch.object(context, "wrap_socket") as wrap:
                     peer = wrap.return_value.__enter__.return_value
-                    peer.getpeercert.return_value = {"notAfter": expiry}
+                    peer.getpeercert.side_effect = lambda binary_form=False: b'abc' if binary_form else {"notAfter": expiry}
                     peer.version.return_value = "TLSv1.3"
                     peer.cipher.return_value = ("TLS_AES_256_GCM_SHA384",)
                     code, output = self.run_audit()
                     self.assertEqual(code, expected)
+                    self.assertIn("Certificate SHA-256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", output.splitlines())
                     self.assertEqual("FINDING:" in output, expected == 1)
                     self.assertTrue(context.check_hostname)
                     self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
@@ -115,7 +116,7 @@ class TLSAuditTests(unittest.TestCase):
         with patch.object(audit.socket, "create_connection"), \
              patch.object(ssl.SSLContext, "wrap_socket") as wrap:
             peer = wrap.return_value.__enter__.return_value
-            peer.getpeercert.return_value = {
+            peer.getpeercert.side_effect = lambda binary_form=False: b'abc' if binary_form else {
                 "notAfter": "Jan  1 00:00:00 2099 GMT",
                 "subject": ((("commonName", hostile),),),
                 "issuer": ((("commonName", hostile),),),
@@ -139,7 +140,7 @@ class TLSAuditTests(unittest.TestCase):
         with patch.object(audit.socket, "create_connection"), \
              patch.object(ssl.SSLContext, "wrap_socket") as wrap:
             peer = wrap.return_value.__enter__.return_value
-            peer.getpeercert.return_value = {
+            peer.getpeercert.side_effect = lambda binary_form=False: b'abc' if binary_form else {
                 "notAfter": "Jan  1 00:00:00 2099 GMT",
                 "subjectAltName": (
                     ("DNS", "example.invalid"),
