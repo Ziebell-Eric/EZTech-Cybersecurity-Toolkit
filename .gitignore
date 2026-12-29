@@ -27,3 +27,12 @@ __pycache__/
 
 # Already tracked files are not protected by these rules.
 # Review staged changes before committing any assessment data.
+
+# Common local credential exports and private key formats
+*.ppk
+*.jks
+*.keystore
+*.kdbx
+.npmrc
+.pypirc
+.netrc
