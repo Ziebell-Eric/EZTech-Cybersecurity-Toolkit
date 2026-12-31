@@ -205,5 +205,37 @@ class TLSAuditTests(unittest.TestCase):
                     connect.assert_not_called()
 
 
+    def test_expiry_threshold_boundaries(self):
+        from datetime import datetime, timezone
+
+        expiry = "Jan  1 00:00:00 2099 GMT"
+        expires = datetime.fromtimestamp(ssl.cert_time_to_seconds(expiry), timezone.utc)
+        from datetime import timedelta
+
+        for remaining, threshold, expected in [
+            (timedelta(days=30), "30", 1),
+            (timedelta(days=30, microseconds=1), "30", 0),
+            (timedelta(days=30, microseconds=-1), "30", 1),
+            (timedelta(days=1), "100000000000000000000", 1),
+            (timedelta(microseconds=1), "0", 0),
+            (timedelta(0), "0", 1),
+        ]:
+            with self.subTest(remaining=remaining, threshold=threshold):
+                with patch.object(audit, "datetime", wraps=datetime) as clock, \
+                     patch.object(audit.socket, "create_connection"), \
+                     patch.object(ssl.SSLContext, "wrap_socket") as wrap:
+                    clock.now.return_value = expires - remaining
+                    peer = wrap.return_value.__enter__.return_value
+                    peer.getpeercert.side_effect = lambda binary_form=False: (
+                        b'abc' if binary_form else {"notAfter": expiry}
+                    )
+                    peer.version.return_value = "TLSv1.3"
+                    peer.cipher.return_value = ("TLS_AES_256_GCM_SHA384",)
+                    code, output = self.run_audit("--warn-days", threshold)
+                self.assertEqual(code, expected)
+                self.assertEqual("FINDING:" in output, expected == 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
